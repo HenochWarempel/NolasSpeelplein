@@ -61,7 +61,9 @@
   .t-winkel{background:var(--winkel)} .t-kleuren{background:conic-gradient(from 0deg,#FF6B6B,#FFC93C,#3FC38A,#4EA8DE,#9B7EDE,#FF6B6B)} .t-vormen{background:var(--vormen)}
   .t-tegen{background:var(--tegen)} .t-memory{background:var(--memory)} .t-anders{background:var(--anders)} .t-tekenen{background:var(--tekenen)}
 
-  .game-head{ text-align:center; padding:6px 0 12px; }
+  .game-head{ text-align:center; padding:6px 0 12px; position:relative; }
+  .hint-btn{ position:absolute; right:0; top:0; border:none; cursor:pointer; background:#FFE08A; color:var(--ink); font-size:22px; width:46px; height:46px; border-radius:14px; box-shadow:0 4px 0 rgba(43,45,91,.16); display:grid; place-items:center; transition:transform .08s ease, box-shadow .08s ease; }
+  .hint-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 rgba(43,45,91,.16); }
   .game-title{ font-family:var(--disp); font-weight:800; font-size:clamp(22px,6vmin,32px); margin:0; }
   .game-sub{ color:var(--ink-soft); font-weight:700; margin:4px 0 0; font-size:15px; }
   .center-col{ flex:1 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(12px,3vmin,22px); padding:4px 0 8px; }
@@ -151,7 +153,18 @@
   .qbox{ width:clamp(40px,10vmin,56px); height:clamp(40px,10vmin,56px); border-radius:16px; background:#EDEAF8; display:grid; place-items:center; font-family:var(--disp); font-weight:800; font-size:26px; color:var(--ink-soft); }
 
   /* memory */
-  .mem-grid{ display:grid; gap:10px; grid-template-columns:repeat(4,1fr); width:min(460px,100%); margin:10px auto 0; }
+  .mem-grid{ display:grid; gap:clamp(6px,1.6vmin,10px); grid-template-columns:repeat(4,1fr); width:min(560px,100%); margin:6px auto 0; }
+  .mem-controls{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; padding:0 0 8px; }
+  .seg{ display:inline-flex; background:#EDEAF8; border-radius:100px; padding:4px; gap:2px; }
+  .seg button{ border:none; cursor:pointer; background:transparent; color:var(--ink); font-family:var(--disp); font-weight:800; font-size:14px; padding:8px 13px; border-radius:100px; }
+  .seg button.sel{ background:var(--memory); color:#fff; }
+  .mem-score{ display:flex; gap:10px; justify-content:center; padding:0 0 6px; }
+  .mem-chip{ display:inline-flex; align-items:center; gap:6px; background:var(--paper); border-radius:100px; padding:6px 14px; font-family:var(--disp); font-weight:800; box-shadow:0 3px 0 rgba(43,45,91,.12); }
+  .mem-chip.active{ background:var(--memory); color:#fff; }
+  .sticker-tray{ display:none; gap:6px; overflow-x:auto; padding:4px 2px; -webkit-overflow-scrolling:touch; }
+  .sticker-tray.open{ display:flex; }
+  .sticker-tray button{ border:none; cursor:pointer; background:var(--paper); border-radius:12px; min-width:48px; height:48px; font-size:26px; box-shadow:0 3px 0 rgba(43,45,91,.12); flex:0 0 auto; }
+  .sticker-tray button.sel{ background:var(--tekenen); }
   .mem-card{ aspect-ratio:1; border:none; cursor:pointer; border-radius:18px; background:var(--memory); box-shadow:0 5px 0 rgba(0,0,0,.14); font-size:clamp(30px,9vmin,46px); display:grid; place-items:center; color:#fff; transition:transform .12s ease; }
   .mem-card .em{ opacity:0; transform:scale(.5); transition:.15s; }
   .mem-card.up{ background:var(--paper); } .mem-card.up .em{ opacity:1; transform:scale(1); }
@@ -169,7 +182,8 @@
   .mini.sel{ background:var(--tekenen); color:#fff; }
   .canvas-box{ flex:1 1 auto; position:relative; background:#fff; border-radius:24px; overflow:hidden; box-shadow:0 6px 0 rgba(43,45,91,.12); min-height:200px; }
   #drawCanvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
-  .trace-name{ position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; font-family:var(--disp); font-weight:800; color:rgba(43,45,91,.12); font-size:clamp(50px,16vmin,120px); }
+  .trace-name{ position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; overflow:hidden; }
+  .trace-name span{ display:inline-block; font-family:var(--disp); font-weight:800; color:rgba(43,45,91,.16); letter-spacing:.22em; white-space:nowrap; line-height:1; padding-left:.22em; }
 
   /* overlays */
   .overlay{ position:fixed; inset:0; background:rgba(43,45,91,.55); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:20px; z-index:50; }
@@ -318,7 +332,7 @@
 
     <!-- OP VOLGORDE -->
     <section class="screen" data-screen="volgorde">
-      <div class="game-head"><h1 class="game-title">Op volgorde</h1><p class="game-sub">Tik de cijfers van klein naar groot</p></div>
+      <div class="game-head"><h1 class="game-title">Op volgorde</h1><p class="game-sub">Tik de cijfers van klein naar groot</p><button class="hint-btn" id="volgordeHint" aria-label="Hint">💡</button></div>
       <div class="center-col">
         <div class="seq-bar" id="seqBar"></div>
         <div class="num-row" id="numRow"></div>
@@ -358,7 +372,7 @@
 
     <!-- WOORDJE LEGGEN -->
     <section class="screen" data-screen="woordje">
-      <div class="game-head"><h1 class="game-title">Maak het woord</h1></div>
+      <div class="game-head"><h1 class="game-title">Maak het woord</h1><button class="hint-btn" id="woordjeHint" aria-label="Hint">💡</button></div>
       <div class="center-col" style="justify-content:flex-start; gap:16px; padding-top:4px;">
         <button class="prompt-emoji" id="woEmoji" aria-label="Luister nog eens">🐱</button>
         <div class="name-target" id="woSlots"></div>
@@ -368,7 +382,7 @@
 
     <!-- NAAM -->
     <section class="screen" data-screen="naam">
-      <div class="game-head"><h1 class="game-title">Typ je naam</h1></div>
+      <div class="game-head"><h1 class="game-title">Typ je naam</h1><button class="hint-btn" id="naamHint" aria-label="Hint">💡</button></div>
       <div id="naamBody" class="center-col" style="justify-content:flex-start; gap:14px; padding-top:6px;">
         <div class="name-target" id="nameTarget"></div>
         <div class="keys" id="nameKeys"></div>
@@ -422,8 +436,13 @@
     <!-- MEMORY -->
     <section class="screen" data-screen="memory">
       <div class="game-head"><h1 class="game-title">Memory</h1><p class="game-sub">Vind de twee gelijke plaatjes</p></div>
+      <div class="mem-controls">
+        <div class="seg" id="memPlayers"><button data-p="1" class="sel">1 speler</button><button data-p="2">2 spelers</button></div>
+        <div class="seg" id="memCount"><button data-c="8" class="sel">8</button><button data-c="16">16</button><button data-c="24">24</button></div>
+        <button class="mini" id="memNew">Nieuw 🔁</button>
+      </div>
+      <div class="mem-score" id="memScore"></div>
       <div class="mem-grid" id="memGrid"></div>
-      <div style="text-align:center; padding:14px;"><button class="primary" id="memNew">Nieuw spel 🔁</button></div>
     </section>
 
     <!-- WAT HOORT ER NIET BIJ -->
@@ -436,9 +455,12 @@
     <section class="screen" data-screen="tekenen">
       <div class="draw-wrap">
         <div class="draw-toolbar" id="drawTools"></div>
-        <div class="canvas-box"><canvas id="drawCanvas"></canvas><div class="trace-name" id="traceName" style="display:none"></div></div>
+        <div class="sticker-tray" id="stickerTray"></div>
+        <div class="canvas-box"><canvas id="drawCanvas"></canvas><div class="trace-name" id="traceName" style="display:none"><span id="traceText"></span></div></div>
         <div class="draw-toolbar">
+          <button class="mini" id="stickerToggle">Stickers 🦄</button>
           <button class="mini" id="traceToggle">Naam natrekken ✍️</button>
+          <button class="mini" id="drawUndo">Ongedaan ↩️</button>
           <button class="mini" id="drawClear">Gum alles 🧽</button>
         </div>
       </div>
@@ -523,6 +545,19 @@
     }catch(e){}
   }
   function warmSpeech(){ if(!("speechSynthesis" in window)) return; try{ refreshVoices(); speechSynthesis.resume(); var u=new SpeechSynthesisUtterance("."); u.volume=0; speechSynthesis.speak(u); }catch(e){} }
+  function speakLetterWord(letter, word){
+    if(!("speechSynthesis" in window)) return;
+    try{
+      if(!voicesCache.length) refreshVoices();
+      if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel();
+      speechSynthesis.resume();
+      var v=bestVoice();
+      function mk(txt){ var u=new SpeechSynthesisUtterance(txt); if(v){ u.voice=v; u.lang=v.lang; } else { u.lang="nl-NL"; } u.rate=0.9; u.pitch=1.12; u.volume=1; return u; }
+      var u1=mk(letter);
+      u1.onend=function(){ setTimeout(function(){ try{ speechSynthesis.speak(mk(word)); }catch(e){} }, 650); };
+      speechSynthesis.speak(u1);
+    }catch(e){}
+  }
 
   /* ---------- Confetti ---------- */
   function party(x,y){ if(reduce) return; var box=$("confetti"); var em=["⭐","🎉","✨","🌟","💫"]; for(var i=0;i<14;i++){ var s=document.createElement("div"); s.className="conf"; s.textContent=em[Math.floor(Math.random()*em.length)]; s.style.left=(x+(Math.random()*160-80))+"px"; s.style.top=(y+(Math.random()*40-20))+"px"; s.style.animationDelay=(Math.random()*0.15)+"s"; s.style.fontSize=(18+Math.random()*20)+"px"; box.appendChild(s); (function(n){ setTimeout(function(){ n.remove(); },1600); })(s); } }
@@ -625,14 +660,17 @@
       var bar=$("seqBar"); bar.innerHTML=""; for(var k=0;k<5;k++){ var sl=document.createElement("div"); sl.className="seq-slot"; sl.dataset.i=k; bar.appendChild(sl); }
       $("seqNext").style.display="none";
       var row=$("numRow"); row.innerHTML="";
-      shuffle(nums).forEach(function(v){ var t=document.createElement("button"); t.className="num-tile"; t.textContent=v; if(v===self.expected) t.classList.add("hint");
+      shuffle(nums).forEach(function(v){ var t=document.createElement("button"); t.className="num-tile"; t.textContent=v;
         t.addEventListener("click", function(){ if(t.classList.contains("placed")) return;
           if(v===self.expected){ t.classList.add("placed"); snd.tap(); var slot=bar.children[self.placed]; slot.textContent=v; slot.classList.add("filled"); self.placed++; self.expected++;
-            row.querySelectorAll(".num-tile").forEach(function(x){ x.classList.toggle("hint", parseInt(x.textContent,10)===self.expected && !x.classList.contains("placed")); });
+            self.clearHint();
             if(self.placed>=5){ snd.fanfare(); partyCenter(); $("seqNext").style.display="inline-block"; } }
           else { t.classList.add("wrong"); snd.wrong(); setTimeout(function(){ t.classList.remove("wrong"); },380); } });
         row.appendChild(t); });
-    } };
+    },
+    clearHint:function(){ $("numRow").querySelectorAll(".num-tile").forEach(function(x){ x.classList.remove("hint"); }); },
+    hint:function(){ this.clearHint(); var tiles=$("numRow").querySelectorAll(".num-tile"); for(var i=0;i<tiles.length;i++){ if(!tiles[i].classList.contains("placed") && parseInt(tiles[i].textContent,10)===this.expected){ tiles[i].classList.add("hint"); break; } } snd.tap(); } };
+  $("volgordeHint").addEventListener("click", function(){ games.volgorde.hint(); });
   $("seqNext").addEventListener("click", function(){ snd.tap(); games.volgorde.round(); });
 
   /* ====== PATROON ====== */
@@ -658,7 +696,7 @@
   games.alfabet={ i:0,
     start:function(){ this.render(); this.bindSwipe(); this.sayCurrent(); },
     render:function(){ var d=ALFA[this.i]; $("letterBig").textContent=d[0]; $("letterWord").innerHTML="<span class='em'>"+d[2]+"</span> "+d[1]; $("letterDot").textContent=(this.i+1)+" / 26"; },
-    sayCurrent:function(){ var d=ALFA[this.i]; speak(d[0]+". "+d[1]); },
+    sayCurrent:function(){ var d=ALFA[this.i]; speakLetterWord(d[0], d[1]); },
     go:function(step){ this.i=(this.i+step+26)%26; this.render(); snd.tap(); this.sayCurrent(); },
     tap:function(){ snd.tap(); this.sayCurrent(); var r=$("letterBig").getBoundingClientRect(); party(r.left+r.width/2,r.top); },
     bindSwipe:function(){ if(this.bound) return; this.bound=true; var self=this; var card=$("letterCard"); var x0=null;
@@ -693,15 +731,16 @@
     },
     renderKeys:function(){ var self=this; var wrap=$("woKeys"); wrap.innerHTML="";
       shuffle(this.letters).forEach(function(L){ var b=document.createElement("button"); b.className="key"; b.textContent=L;
-        if(!b.dataset.used && L===self.letters[self.pos]) b.classList.add("hint");
         b.addEventListener("click", function(){ self.press(L,b); }); wrap.appendChild(b); }); },
     press:function(L,btn){ if(btn.classList.contains("used")) return; var need=this.letters[this.pos];
       if(L===need){ btn.classList.add("used"); snd.tap(); var slot=$("woSlots").children[this.pos]; slot.classList.remove("ghost"); slot.classList.add("filled"); this.pos++;
-        this.hintNext();
+        this.clearHint();
         if(this.pos>=this.letters.length){ snd.fanfare(); partyCenter(); speak(this.word); var self=this; setTimeout(function(){ self.round(); },2200); } }
       else { btn.classList.add("wrong"); snd.wrong(); setTimeout(function(){ btn.classList.remove("wrong"); },350); } },
-    hintNext:function(){ var self=this; $("woKeys").querySelectorAll(".key").forEach(function(k){ k.classList.remove("hint"); }); var need=this.letters[this.pos]; var keys=$("woKeys").querySelectorAll(".key"); for(var i=0;i<keys.length;i++){ if(!keys[i].classList.contains("used") && keys[i].textContent===need){ keys[i].classList.add("hint"); break; } } } };
+    clearHint:function(){ $("woKeys").querySelectorAll(".key").forEach(function(k){ k.classList.remove("hint"); }); },
+    hint:function(){ this.clearHint(); var need=this.letters[this.pos]; var keys=$("woKeys").querySelectorAll(".key"); for(var i=0;i<keys.length;i++){ if(!keys[i].classList.contains("used") && keys[i].textContent===need){ keys[i].classList.add("hint"); break; } } snd.tap(); } };
   $("woEmoji").addEventListener("click", function(){ snd.tap(); if(games.woordje.word) speak(games.woordje.word); });
+  $("woordjeHint").addEventListener("click", function(){ games.woordje.hint(); });
 
   /* ====== NAAM ====== */
   games.naam={ start:function(){ var name=(state.name||"").trim();
@@ -711,11 +750,13 @@
     renderTarget:function(){ var t=$("nameTarget"); t.innerHTML=""; var self=this;
       this.letters.forEach(function(ch,idx){ var s=document.createElement("div"); s.className="slot"; if(ch===" "){ s.style.background="transparent"; s.style.boxShadow="none"; } if(idx<self.pos){ s.classList.add("filled"); s.textContent=ch; } t.appendChild(s); }); },
     renderKeys:function(){ var self=this; var k=$("nameKeys"); k.innerHTML="";
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(L){ var b=document.createElement("button"); b.className="key"; b.textContent=L; if(self.letters[self.pos]===L) b.classList.add("hint"); b.addEventListener("click", function(){ self.press(L,b); }); k.appendChild(b); }); },
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(L){ var b=document.createElement("button"); b.className="key"; b.textContent=L; b.addEventListener("click", function(){ self.press(L,b); }); k.appendChild(b); }); },
     press:function(L,btn){ while(this.letters[this.pos]===" ") this.pos++; var need=this.letters[this.pos];
       if(need===L){ this.pos++; snd.tap(); while(this.letters[this.pos]===" ") this.pos++; this.renderTarget();
         if(this.pos>=this.letters.length){ snd.fanfare(); partyCenter(); speak(state.name); this.renderKeys(); setTimeout(function(){ var s=games.naam; s.pos=0; s.renderTarget(); s.renderKeys(); },2600); } else { this.renderKeys(); } }
-      else { btn.classList.add("wrong"); snd.wrong(); setTimeout(function(){ btn.classList.remove("wrong"); },350); } } };
+      else { btn.classList.add("wrong"); snd.wrong(); setTimeout(function(){ btn.classList.remove("wrong"); },350); } },
+    hint:function(){ $("nameKeys").querySelectorAll(".key").forEach(function(k){ k.classList.remove("hint"); }); var p=this.pos; while(this.letters[p]===" ") p++; var need=this.letters[p]; var keys=$("nameKeys").querySelectorAll(".key"); for(var i=0;i<keys.length;i++){ if(keys[i].textContent===need){ keys[i].classList.add("hint"); break; } } snd.tap(); } };
+  $("naamHint").addEventListener("click", function(){ if(state.name) games.naam.hint(); });
 
   /* ====== WINKEL (gezond/lekkers) ====== */
   var HEALTHY=["🍌","🥦","🍎","🥕","🍓","🥬","🍊","🫐","🍅","🥝"];
@@ -792,22 +833,33 @@
   $("tegenPrompt").addEventListener("click", function(){ snd.tap(); if(games.tegen.promptWord) speak("Wat is het tegenovergestelde van "+games.tegen.promptWord+"?"); });
 
   /* ====== MEMORY ====== */
-  var MPOOL=["🐶","🐱","🦊","🐰","🐸","🐵","🦁","🐷","🐔","🦄","🐢","🐝","🐙","🦋"];
-  games.memory={ pending:null,
+  var MPOOL=["🐶","🐱","🦊","🐰","🐸","🐵","🦁","🐷","🐔","🦄","🐢","🐝","🐙","🦋","🐳","🐼","🐨","🦉","🐧","🦆"];
+  games.memory={ pending:null, pairs:4, players:1, current:0, scores:[0,0], matched:0, first:null, lock:false,
     start:function(){ this.build(); },
     stop:function(){ if(this.pending){ clearTimeout(this.pending); this.pending=null; } },
-    build:function(){ var self=this; this.first=null; this.lock=false; this.matched=0; this.pairs=4;
+    setPlayers:function(p){ this.players=p; this.build(); },
+    setCount:function(c){ this.pairs=c/2; this.build(); },
+    build:function(){ var self=this; this.first=null; this.lock=false; this.matched=0; this.current=0; this.scores=[0,0];
       var chosen=shuffle(MPOOL).slice(0,this.pairs); var deck=shuffle(chosen.concat(chosen));
-      var grid=$("memGrid"); grid.innerHTML="";
+      var cols=this.pairs<=4?4:(this.pairs<=8?4:6);
+      var grid=$("memGrid"); grid.style.gridTemplateColumns="repeat("+cols+",1fr)"; grid.innerHTML="";
       deck.forEach(function(em){ var c=document.createElement("button"); c.className="mem-card"; c.innerHTML="<span class='em'>"+em+"</span>"; c.dataset.em=em;
-        c.addEventListener("click", function(){ self.flip(c); }); grid.appendChild(c); }); },
+        c.addEventListener("click", function(){ self.flip(c); }); grid.appendChild(c); });
+      this.renderScore(); },
+    renderScore:function(){ var s=$("memScore"); if(this.players<2){ s.innerHTML="<span class='mem-chip'>⭐ Gevonden: "+this.matched+" / "+this.pairs+"</span>"; return; }
+      s.innerHTML="<span class='mem-chip"+(this.current===0?" active":"")+"'>🙂 Speler 1: "+this.scores[0]+"</span><span class='mem-chip"+(this.current===1?" active":"")+"'>😎 Speler 2: "+this.scores[1]+"</span>"; },
     flip:function(c){ if(this.lock||c.classList.contains("up")||c.classList.contains("matched")) return; c.classList.add("up"); snd.tap();
       if(!this.first){ this.first=c; return; }
       var self=this; var a=this.first, b=c; this.first=null;
-      if(a.dataset.em===b.dataset.em){ a.classList.add("matched"); b.classList.add("matched"); snd.good(); this.matched++;
-        if(this.matched===this.pairs){ setTimeout(function(){ snd.fanfare(); partyCenter(); },200); } }
-      else { this.lock=true; snd.wrong(); this.pending=setTimeout(function(){ a.classList.remove("up"); b.classList.remove("up"); self.lock=false; self.pending=null; },850); } } };
+      if(a.dataset.em===b.dataset.em){ a.classList.add("matched"); b.classList.add("matched"); snd.good(); this.matched++; if(this.players>1) this.scores[this.current]++; this.renderScore();
+        if(this.matched===this.pairs){ this.pending=setTimeout(function(){ self.finish(); },250); } }
+      else { this.lock=true; snd.wrong(); this.pending=setTimeout(function(){ a.classList.remove("up"); b.classList.remove("up"); self.lock=false; self.pending=null; if(self.players>1){ self.current=self.current?0:1; self.renderScore(); } },850); } },
+    finish:function(){ this.pending=null; snd.fanfare(); partyCenter();
+      if(this.players>1){ var m=this.scores[0]>this.scores[1]?"Speler 1 wint!":(this.scores[1]>this.scores[0]?"Speler 2 wint!":"Gelijkspel!"); speak(m); $("memScore").innerHTML="<span class='mem-chip active'>🏆 "+m+"</span>"; }
+      else { speak("Knap gedaan!"); } } };
   $("memNew").addEventListener("click", function(){ snd.tap(); games.memory.stop(); games.memory.build(); });
+  $("memPlayers").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ snd.tap(); $("memPlayers").querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); b.classList.add("sel"); games.memory.setPlayers(parseInt(b.dataset.p,10)); }); });
+  $("memCount").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ snd.tap(); $("memCount").querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); b.classList.add("sel"); games.memory.setCount(parseInt(b.dataset.c,10)); }); });
 
   /* ====== WAT HOORT ER NIET BIJ ====== */
   var GROUPS={ fruit:["🍎","🍌","🍓","🍇","🍊","🥝"], dieren:["🐶","🐱","🐰","🐻","🦁","🐸"],
@@ -822,26 +874,45 @@
     } };
 
   /* ====== TEKENEN ====== */
+  var STICKERS=["🦄","💩","❤️","⭐","🌈","🐶","🐱","🌸","🦋","🐞","🐢","🐠","🚀","🚗","⚽","🎈","🍎","🍓","🍦","🍩","🎉","😀","🌞"];
   games.tekenen=(function(){
     var canvas, ctx, drawing=false, color="#FF6B6B", size=12, traceOn=false, built=false;
+    var mode="draw", sticker=null, history=[];
     var COLORS=["#2B2D5B","#FF6B6B","#FF9F1C","#FFD23F","#3FC38A","#4EA8DE","#9B7EDE","#FF7EB6","#8B5E3C","#000000"];
+    function setDraw(){ mode="draw"; sticker=null; var tray=$("stickerTray"); if(tray) tray.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); }
     function buildTools(){ if(built) return; built=true; var wrap=$("drawTools");
-      COLORS.forEach(function(c,i){ var sw=document.createElement("button"); sw.className="swatch"+(i===1?" sel":""); sw.style.background=c; sw.addEventListener("click", function(){ color=c; snd.tap(); wrap.querySelectorAll(".swatch").forEach(function(x){ x.classList.remove("sel"); }); sw.classList.add("sel"); }); wrap.appendChild(sw); });
-      [6,12,22].forEach(function(v,i){ var bt=document.createElement("button"); bt.className="brush"+(i===1?" sel":""); var d=document.createElement("span"); d.className="dot"; var px=6+i*7; d.style.width=px+"px"; d.style.height=px+"px"; bt.appendChild(d); bt.addEventListener("click", function(){ size=v; snd.tap(); $("drawTools").querySelectorAll(".brush").forEach(function(x){ x.classList.remove("sel"); }); bt.classList.add("sel"); }); wrap.appendChild(bt); }); }
-    function fit(){ if(!canvas) return; var box=canvas.parentElement.getBoundingClientRect(); var dpr=window.devicePixelRatio||1; var img=null; try{ if(canvas.width) img=ctx.getImageData(0,0,canvas.width,canvas.height); }catch(e){}
-      canvas.width=Math.max(1,Math.round(box.width*dpr)); canvas.height=Math.max(1,Math.round(box.height*dpr)); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineCap="round"; ctx.lineJoin="round"; if(img){ try{ ctx.putImageData(img,0,0); }catch(e){} } }
+      COLORS.forEach(function(c,i){ var sw=document.createElement("button"); sw.className="swatch"+(i===1?" sel":""); sw.style.background=c; sw.addEventListener("click", function(){ color=c; setDraw(); snd.tap(); wrap.querySelectorAll(".swatch").forEach(function(x){ x.classList.remove("sel"); }); sw.classList.add("sel"); }); wrap.appendChild(sw); });
+      [6,12,22].forEach(function(v,i){ var bt=document.createElement("button"); bt.className="brush"+(i===1?" sel":""); var d=document.createElement("span"); d.className="dot"; var px=6+i*7; d.style.width=px+"px"; d.style.height=px+"px"; bt.appendChild(d); bt.addEventListener("click", function(){ size=v; setDraw(); snd.tap(); $("drawTools").querySelectorAll(".brush").forEach(function(x){ x.classList.remove("sel"); }); bt.classList.add("sel"); }); wrap.appendChild(bt); });
+      var tray=$("stickerTray");
+      STICKERS.forEach(function(em){ var b=document.createElement("button"); b.textContent=em; b.addEventListener("click", function(){ mode="sticker"; sticker=em; snd.tap(); tray.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); b.classList.add("sel"); }); tray.appendChild(b); }); }
+    function snapshot(){ try{ history.push(ctx.getImageData(0,0,canvas.width,canvas.height)); if(history.length>25) history.shift(); }catch(e){} }
+    function fit(){ if(!canvas) return; var box=canvas.parentElement.getBoundingClientRect(); var dpr=window.devicePixelRatio||1; var nw=Math.max(1,Math.round(box.width*dpr)), nh=Math.max(1,Math.round(box.height*dpr)); var changed=(canvas.width!==nw||canvas.height!==nh); var img=null; try{ if(canvas.width) img=ctx.getImageData(0,0,canvas.width,canvas.height); }catch(e){}
+      canvas.width=nw; canvas.height=nh; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineCap="round"; ctx.lineJoin="round"; if(img){ try{ ctx.putImageData(img,0,0); }catch(e){} } if(changed) history.length=0; }
     function pos(e){ var r=canvas.getBoundingClientRect(); return { x:e.clientX-r.left, y:e.clientY-r.top }; }
+    function stamp(p){ ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font="64px serif"; ctx.fillText(sticker,p.x,p.y); ctx.restore(); }
     function start(){ if(!canvas){ canvas=$("drawCanvas"); ctx=canvas.getContext("2d"); buildTools();
-        canvas.addEventListener("pointerdown",function(e){ drawing=true; canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId); var p=pos(e); ctx.strokeStyle=color; ctx.lineWidth=size; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+0.1,p.y+0.1); ctx.stroke(); });
+        canvas.addEventListener("pointerdown",function(e){ var p=pos(e);
+          if(mode==="sticker"&&sticker){ snapshot(); stamp(p); snd.tap(); return; }
+          drawing=true; snapshot(); canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId); ctx.strokeStyle=color; ctx.lineWidth=size; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+0.1,p.y+0.1); ctx.stroke(); });
         canvas.addEventListener("pointermove",function(e){ if(!drawing) return; var p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
         canvas.addEventListener("pointerup",function(){ drawing=false; }); canvas.addEventListener("pointercancel",function(){ drawing=false; });
-        window.addEventListener("resize", fit); }
-      $("traceName").textContent=(state.name||"").toUpperCase(); applyTrace(); requestAnimationFrame(fit); }
-    function applyTrace(){ $("traceName").style.display=(traceOn&&state.name)?"grid":"none"; }
-    return { start:start, clear:function(){ if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height); snd.tap(); },
+        window.addEventListener("resize", fit); window.addEventListener("resize", function(){ requestAnimationFrame(fitTrace); }); }
+      $("traceText").textContent=(state.name||"").toUpperCase(); applyTrace(); requestAnimationFrame(function(){ fit(); fitTrace(); }); }
+    function fitTrace(){ var t=$("traceText"); var wrap=$("traceName"); if(!canvas||!t||wrap.style.display==="none") return;
+      var box=canvas.parentElement.getBoundingClientRect(); if(!box.width) return;
+      t.style.fontSize="24px"; var w=t.scrollWidth||1;
+      var fs=24*(box.width*0.86)/w; fs=Math.min(fs, box.height*0.62); fs=Math.max(30, Math.min(fs, 300));
+      t.style.fontSize=fs+"px"; }
+    function applyTrace(){ var on=traceOn&&!!state.name; $("traceName").style.display=on?"grid":"none"; if(on) requestAnimationFrame(fitTrace); }
+    return { start:start,
+      clear:function(){ if(ctx){ snapshot(); ctx.clearRect(0,0,canvas.width,canvas.height); } snd.tap(); },
+      undo:function(){ if(!history.length){ snd.wrong(); return; } var img=history.pop(); try{ ctx.putImageData(img,0,0); }catch(e){} snd.tap(); },
+      toggleStickers:function(btn){ var tray=$("stickerTray"); var open=tray.classList.toggle("open"); btn.classList.toggle("sel",open); if(!open) setDraw(); snd.tap(); requestAnimationFrame(function(){ fit(); fitTrace(); }); },
       toggleTrace:function(btn){ if(!state.name){ speak("Vul eerst een naam in"); return; } traceOn=!traceOn; btn.classList.toggle("sel",traceOn); applyTrace(); snd.tap(); } };
   })();
   $("drawClear").addEventListener("click", function(){ games.tekenen.clear(); });
+  $("drawUndo").addEventListener("click", function(){ games.tekenen.undo(); });
+  $("stickerToggle").addEventListener("click", function(){ games.tekenen.toggleStickers(this); });
   $("traceToggle").addEventListener("click", function(){ games.tekenen.toggleTrace(this); });
 
   /* ====== SCHERMTIJDWEKKER ====== */

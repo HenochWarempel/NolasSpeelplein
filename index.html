@@ -183,6 +183,11 @@
   .canvas-box{ flex:1 1 auto; position:relative; background:#fff; border-radius:24px; overflow:hidden; box-shadow:0 6px 0 rgba(43,45,91,.12); min-height:200px; }
   #drawCanvas{ position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .trace-name{ position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; overflow:hidden; }
+  .gal-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+  .gal-tile{ position:relative; background:#fff; border-radius:16px; padding:6px; box-shadow:0 4px 0 rgba(43,45,91,.15); cursor:pointer; }
+  .gal-tile img{ width:100%; display:block; border-radius:12px; aspect-ratio:4/5; object-fit:contain; background:#fff; }
+  .gal-del{ position:absolute; top:-10px; right:-10px; width:38px; height:38px; border-radius:50%; border:none; background:#FF6B6B; color:#fff; font-size:16px; cursor:pointer; box-shadow:0 3px 0 rgba(43,45,91,.2); }
+  .gal-empty{ text-align:center; font-weight:800; color:var(--ink-soft); padding:20px 0; }
   .trace-name span{ display:inline-block; font-family:var(--disp); font-weight:800; color:rgba(43,45,91,.16); letter-spacing:.22em; white-space:nowrap; line-height:1; padding-left:.22em; }
 
   /* overlays */
@@ -241,18 +246,11 @@
   @keyframes pulse{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
   @keyframes floaty{ 0%,100%{transform:translateY(0) rotate(0)} 50%{transform:translateY(-22px) rotate(8deg)} }
 
-  @media (orientation:landscape) and (max-height:600px){
-    .app{ flex-direction:row-reverse; }
-    .topbar{ flex-direction:column; width:auto; align-items:center; gap:10px; padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom)); }
-    .greet{ display:none; }
-    .game-head{ padding:2px 0 6px; }
-    .game-title{ font-size:clamp(18px,5vmin,28px); }
-    .game-sub{ display:none; }
-    .center-col{ gap:clamp(8px,2.2vmin,14px); padding:2px 0 4px; }
-    .canvas-box{ min-height:120px; }
-    .shop-hint,.score-row{ margin:0 0 2px; }
-    .screen[data-screen="home"]{ padding-left:10px; }
-  }
+  /* Telefoon/tablet: altijd staand. In liggende stand draait de hele app mee (auto-rotate wordt genegeerd). */
+  html.rot body{ position:fixed; top:0; left:0; width:100dvh; height:100dvw; min-height:0; margin:0; transform-origin:0 0; overflow:hidden; }
+  html.rot.rotA body{ transform:translateY(100dvh) rotate(-90deg); }
+  html.rot.rotB body{ transform:translateX(100dvw) rotate(90deg); }
+  html.rot .app{ height:100%; }
   @media (max-width:380px){ .grid{ grid-template-columns:repeat(2,1fr); } .mem-grid{ grid-template-columns:repeat(4,1fr); } }
   @media (prefers-reduced-motion:reduce){ *{ animation-duration:.001s !important; transition-duration:.05s !important; } .wave{ animation:none; } }
 </style>
@@ -462,11 +460,22 @@
           <button class="mini" id="traceToggle">Naam natrekken ✍️</button>
           <button class="mini" id="drawUndo">Ongedaan ↩️</button>
           <button class="mini" id="drawClear">Gum alles 🧽</button>
+          <button class="mini" id="drawSave">Opslaan 📼</button>
+          <button class="mini" id="drawGallery">Galerij 🖼️</button>
         </div>
       </div>
     </section>
   </div>
 </div>
+
+<!-- GALERIJ -->
+<div class="overlay" id="gallery"><div class="sheet">
+  <h2>Mijn galerij 🖼️</h2>
+  <p class="lead">Tik op een tekening om verder te bewerken.</p>
+  <div class="gal-grid" id="galGrid"></div>
+  <div class="gal-empty" id="galEmpty" style="display:none">Nog geen kunstwerken. Teken iets en tik op 📼.</div>
+  <div class="sheet-actions"><button class="btn btn-ghost" id="galClose">Sluiten</button></div>
+</div></div>
 
 <!-- PARENT GATE -->
 <div class="overlay" id="gate"><div class="sheet">
@@ -875,26 +884,42 @@
 
   /* ====== TEKENEN ====== */
   var STICKERS=["🦄","💩","❤️","⭐","🌈","🐶","🐱","🌸","🦋","🐞","🐢","🐠","🚀","🚗","⚽","🎈","🍎","🍓","🍦","🍩","🎉","😀","🌞"];
+  var GALLERY_MAX=30;
   games.tekenen=(function(){
-    var canvas, ctx, drawing=false, color="#FF6B6B", size=12, traceOn=false, built=false;
+    var canvas, ctx, drawing=false, color="#FF6B6B", size=12, traceOn=false, built=false, raf=0, curId=null;
     var mode="draw", sticker=null, history=[];
+    /* Het tekenblad (master) past zich aan de vorm van het tekenvak aan, zodat er geen lege strook ontstaat.
+       Hoogte is altijd 1000 eenheden; de breedte volgt de verhouding van het vak. Alles wordt op het scherm geschaald. */
+    var mw=800, mh=1000; /* breedte blijft altijd 800; hoogte groeit mee met het vak, krimpt nooit */
+    var master=document.createElement("canvas"); master.width=mw; master.height=mh; var mctx=master.getContext("2d");
+    var view={ s:1, ox:0, oy:0, w:1, h:1, dpr:1 };
     var COLORS=["#2B2D5B","#FF6B6B","#FF9F1C","#FFD23F","#3FC38A","#4EA8DE","#9B7EDE","#FF7EB6","#8B5E3C","#000000"];
+    function paperFill(){ mctx.save(); mctx.setTransform(1,0,0,1,0,0); mctx.fillStyle="#fff"; mctx.fillRect(0,0,mw,mh); mctx.restore(); mctx.lineCap="round"; mctx.lineJoin="round"; }
+    paperFill();
+    function resizeMaster(nw,nh){ var tmp=document.createElement("canvas"); tmp.width=mw; tmp.height=mh; tmp.getContext("2d").drawImage(master,0,0);
+      master.width=nw; master.height=nh; mw=nw; mh=nh; paperFill(); mctx.drawImage(tmp,0,0); history.length=0; }
     function setDraw(){ mode="draw"; sticker=null; var tray=$("stickerTray"); if(tray) tray.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); }
     function buildTools(){ if(built) return; built=true; var wrap=$("drawTools");
       COLORS.forEach(function(c,i){ var sw=document.createElement("button"); sw.className="swatch"+(i===1?" sel":""); sw.style.background=c; sw.addEventListener("click", function(){ color=c; setDraw(); snd.tap(); wrap.querySelectorAll(".swatch").forEach(function(x){ x.classList.remove("sel"); }); sw.classList.add("sel"); }); wrap.appendChild(sw); });
       [6,12,22].forEach(function(v,i){ var bt=document.createElement("button"); bt.className="brush"+(i===1?" sel":""); var d=document.createElement("span"); d.className="dot"; var px=6+i*7; d.style.width=px+"px"; d.style.height=px+"px"; bt.appendChild(d); bt.addEventListener("click", function(){ size=v; setDraw(); snd.tap(); $("drawTools").querySelectorAll(".brush").forEach(function(x){ x.classList.remove("sel"); }); bt.classList.add("sel"); }); wrap.appendChild(bt); });
       var tray=$("stickerTray");
       STICKERS.forEach(function(em){ var b=document.createElement("button"); b.textContent=em; b.addEventListener("click", function(){ mode="sticker"; sticker=em; snd.tap(); tray.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); }); b.classList.add("sel"); }); tray.appendChild(b); }); }
-    function snapshot(){ try{ history.push(ctx.getImageData(0,0,canvas.width,canvas.height)); if(history.length>25) history.shift(); }catch(e){} }
-    function fit(){ if(!canvas) return; var box=canvas.parentElement.getBoundingClientRect(); var dpr=window.devicePixelRatio||1; var nw=Math.max(1,Math.round(box.width*dpr)), nh=Math.max(1,Math.round(box.height*dpr)); var changed=(canvas.width!==nw||canvas.height!==nh); var img=null; try{ if(canvas.width) img=ctx.getImageData(0,0,canvas.width,canvas.height); }catch(e){}
-      canvas.width=nw; canvas.height=nh; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineCap="round"; ctx.lineJoin="round"; if(img){ try{ ctx.putImageData(img,0,0); }catch(e){} } if(changed) history.length=0; }
-    function pos(e){ var r=canvas.getBoundingClientRect(); return { x:e.clientX-r.left, y:e.clientY-r.top }; }
-    function stamp(p){ ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font="64px serif"; ctx.fillText(sticker,p.x,p.y); ctx.restore(); }
+    function snapshot(){ try{ history.push(mctx.getImageData(0,0,mw,mh)); if(history.length>12) history.shift(); }catch(e){} }
+    function render(){ if(!canvas) return; var dpr=view.dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle="#fff"; ctx.fillRect(0,0,view.w,view.h); ctx.drawImage(master,view.ox,view.oy,mw*view.s,mh*view.s); }
+    function requestRender(){ if(!raf) raf=requestAnimationFrame(function(){ raf=0; render(); }); }
+    function fit(){ if(!canvas) return; var w=canvas.parentElement.clientWidth, h=canvas.parentElement.clientHeight; if(!w||!h) return; var dpr=window.devicePixelRatio||1;
+      view.s=w/mw; var need=Math.ceil(h/view.s); if(need>mh) resizeMaster(mw,need);
+      canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr); view.w=w; view.h=h; view.dpr=dpr;
+      view.ox=0; view.oy=0; render(); }
+    /* positie in het tekenblad: offsetX/offsetY is lokaal (ook na een CSS-draai van het scherm) */
+    function mpos(e){ var x, y; if(typeof e.offsetX==="number"){ x=e.offsetX; y=e.offsetY; } else { var r=canvas.getBoundingClientRect(); x=e.clientX-r.left; y=e.clientY-r.top; }
+      var s=view.s||1; return { x:(x-view.ox)/s, y:(y-view.oy)/s }; }
+    function stamp(p){ mctx.save(); mctx.textAlign="center"; mctx.textBaseline="middle"; mctx.font=Math.round(70/(view.s||1))+"px serif"; mctx.fillText(sticker,p.x,p.y); mctx.restore(); }
     function start(){ if(!canvas){ canvas=$("drawCanvas"); ctx=canvas.getContext("2d"); buildTools();
-        canvas.addEventListener("pointerdown",function(e){ var p=pos(e);
-          if(mode==="sticker"&&sticker){ snapshot(); stamp(p); snd.tap(); return; }
-          drawing=true; snapshot(); canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId); ctx.strokeStyle=color; ctx.lineWidth=size; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+0.1,p.y+0.1); ctx.stroke(); });
-        canvas.addEventListener("pointermove",function(e){ if(!drawing) return; var p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
+        canvas.addEventListener("pointerdown",function(e){ var p=mpos(e);
+          if(mode==="sticker"&&sticker){ snapshot(); stamp(p); requestRender(); snd.tap(); return; }
+          drawing=true; snapshot(); canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId); mctx.strokeStyle=color; mctx.lineWidth=size/(view.s||1); mctx.beginPath(); mctx.moveTo(p.x,p.y); mctx.lineTo(p.x+0.1,p.y+0.1); mctx.stroke(); requestRender(); });
+        canvas.addEventListener("pointermove",function(e){ if(!drawing) return; var p=mpos(e); mctx.lineTo(p.x,p.y); mctx.stroke(); requestRender(); });
         canvas.addEventListener("pointerup",function(){ drawing=false; }); canvas.addEventListener("pointercancel",function(){ drawing=false; });
         window.addEventListener("resize", fit); window.addEventListener("resize", function(){ requestAnimationFrame(fitTrace); }); }
       $("traceText").textContent=(state.name||"").toUpperCase(); applyTrace(); requestAnimationFrame(function(){ fit(); fitTrace(); }); }
@@ -904,14 +929,53 @@
       var fs=24*(box.width*0.86)/w; fs=Math.min(fs, box.height*0.62); fs=Math.max(30, Math.min(fs, 300));
       t.style.fontSize=fs+"px"; }
     function applyTrace(){ var on=traceOn&&!!state.name; $("traceName").style.display=on?"grid":"none"; if(on) requestAnimationFrame(fitTrace); }
+
+    /* ---- opslaan & galerij ---- */
+    function loadGallery(){ try{ var v=JSON.parse(store.get("kv_gallery","[]")); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+    function writeGallery(list){ try{ localStorage.setItem("kv_gallery",JSON.stringify(list)); return true; }catch(e){ return false; } }
+    function flash(btn,txt){ if(!btn) return; var old=btn.textContent; btn.textContent=txt; setTimeout(function(){ btn.textContent=old; },1400); }
+    function save(btn){
+      var outH=Math.round(600*mh/mw);
+      var c=document.createElement("canvas"); c.width=600; c.height=outH; var cx=c.getContext("2d");
+      cx.fillStyle="#fff"; cx.fillRect(0,0,600,outH); cx.drawImage(master,0,0,600,outH);
+      var data; try{ data=c.toDataURL("image/jpeg",0.85); }catch(e){ snd.wrong(); speak("Opslaan lukt niet"); return; }
+      var list=loadGallery(), now=Date.now(), item=null;
+      if(curId) item=list.filter(function(x){ return x.id===curId; })[0]||null;
+      if(item){ item.img=data; item.date=now; }
+      else {
+        if(list.length>=GALLERY_MAX){ snd.wrong(); speak("De galerij is vol. Verwijder eerst een tekening."); return; }
+        curId="t"+now; list.push({ id:curId, img:data, date:now });
+      }
+      if(!writeGallery(list)){ snd.wrong(); speak("Opslaan lukt niet, het geheugen is vol"); return; }
+      snd.good(); flash(btn,"Opgeslagen ✅");
+    }
+    function removeDrawing(id){ writeGallery(loadGallery().filter(function(x){ return x.id!==id; })); if(curId===id) curId=null; snd.tap(); }
+    function openDrawing(id){ var it=loadGallery().filter(function(x){ return x.id===id; })[0]; if(!it) return;
+      var im=new Image(); im.onload=function(){ snapshot(); paperFill(); var sc=Math.min(mw/im.width, mh/im.height); mctx.drawImage(im,(mw-im.width*sc)/2,(mh-im.height*sc)/2,im.width*sc,im.height*sc); curId=id; closeOverlay("gallery"); requestRender(); snd.tap(); };
+      im.src=it.img; }
+    function openGallery(){ var list=loadGallery(), grid=$("galGrid"); grid.innerHTML=""; $("galEmpty").style.display=list.length?"none":"block";
+      list.slice().reverse().forEach(function(it){
+        var tile=document.createElement("div"); tile.className="gal-tile";
+        var im=document.createElement("img"); im.src=it.img; im.alt="Tekening"; tile.appendChild(im);
+        var del=document.createElement("button"); del.className="gal-del"; del.setAttribute("aria-label","Verwijderen"); del.textContent="🗑️";
+        del.addEventListener("click", function(e){ e.stopPropagation(); requestGate(function(){ removeDrawing(it.id); openGallery(); }); });
+        tile.appendChild(del);
+        tile.addEventListener("click", function(){ openDrawing(it.id); });
+        grid.appendChild(tile); });
+      openOverlay("gallery"); snd.tap(); }
+
     return { start:start,
-      clear:function(){ if(ctx){ snapshot(); ctx.clearRect(0,0,canvas.width,canvas.height); } snd.tap(); },
-      undo:function(){ if(!history.length){ snd.wrong(); return; } var img=history.pop(); try{ ctx.putImageData(img,0,0); }catch(e){} snd.tap(); },
+      clear:function(){ snapshot(); paperFill(); curId=null; requestRender(); snd.tap(); },
+      undo:function(){ if(!history.length){ snd.wrong(); return; } var img=history.pop(); try{ mctx.putImageData(img,0,0); }catch(e){} requestRender(); snd.tap(); },
+      save:save, gallery:openGallery,
       toggleStickers:function(btn){ var tray=$("stickerTray"); var open=tray.classList.toggle("open"); btn.classList.toggle("sel",open); if(!open) setDraw(); snd.tap(); requestAnimationFrame(function(){ fit(); fitTrace(); }); },
       toggleTrace:function(btn){ if(!state.name){ speak("Vul eerst een naam in"); return; } traceOn=!traceOn; btn.classList.toggle("sel",traceOn); applyTrace(); snd.tap(); } };
   })();
   $("drawClear").addEventListener("click", function(){ games.tekenen.clear(); });
   $("drawUndo").addEventListener("click", function(){ games.tekenen.undo(); });
+  $("drawSave").addEventListener("click", function(){ games.tekenen.save(this); });
+  $("drawGallery").addEventListener("click", function(){ games.tekenen.gallery(); });
+  $("galClose").addEventListener("click", function(){ closeOverlay("gallery"); });
   $("stickerToggle").addEventListener("click", function(){ games.tekenen.toggleStickers(this); });
   $("traceToggle").addEventListener("click", function(){ games.tekenen.toggleTrace(this); });
 
@@ -963,6 +1027,12 @@
   (function(){ var st=document.querySelector(".stage"); if(st&&window.MutationObserver){ new MutationObserver(scheduleFit).observe(st,{childList:true,subtree:true,characterData:true}); } })();
   window.addEventListener("resize", scheduleFit);
   window.addEventListener("orientationchange", function(){ setTimeout(scheduleFit,180); });
+  var coarsePtr=!!(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches);
+  function orient(){ var root=document.documentElement; var land=window.innerWidth>window.innerHeight;
+    var ang=(screen.orientation&&typeof screen.orientation.angle==="number")?screen.orientation.angle:(typeof window.orientation==="number"?window.orientation:90);
+    var camLeft=(ang===90||ang===-270);
+    root.classList.toggle("rot", coarsePtr&&land); root.classList.toggle("rotA", coarsePtr&&land&&camLeft); root.classList.toggle("rotB", coarsePtr&&land&&!camLeft); }
+  window.addEventListener("resize", orient); window.addEventListener("orientationchange", orient); orient();
   if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(scheduleFit); }
   window.addEventListener("load", scheduleFit);
 
